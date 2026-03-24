@@ -161,7 +161,8 @@ void demo(){
     resolution_time = std::chrono::duration<double>(toc - tic).count();
     tic = toc;
 
-    float downsample = 16 * resolution;
+    float downsample = 8 * resolution;
+	cout << "downsample: " << downsample << endl;
     Voxel_grid_downsample(src_cloud, new_src_cloud, downsample);
     Voxel_grid_downsample(des_cloud, new_des_cloud, downsample);
     toc = Clock::now();
@@ -177,6 +178,7 @@ void demo(){
 
     vector<Corre_3DMatch>correspondence;
     feature_matching(new_src_cloud, new_des_cloud, src_feature, des_feature, correspondence);
+	cout << "correspondence size: " << correspondence.size() << endl;
     toc = Clock::now();
     matching_time = std::chrono::duration<double>(toc - tic).count();
     tic = toc;

@@ -2,6 +2,8 @@
 #include <vector>
 #include <time.h>
 #include <algorithm>
+#include <unordered_map>
+#include <cmath>
 #include <pcl/point_types.h>
 #include <pcl/registration/transforms.h>
 #define BOOST_TYPEOF_EMULATION
@@ -203,20 +205,140 @@ void feature_matching(PointCloudPtr& cloud_source, PointCloudPtr& cloud_target,
             else Feature_target->points[i].histogram[j] = 0;
         }
     }
-    //
-    pcl::KdTreeFLANN<pcl::FPFHSignature33> kdtree;
-    vector<int>Idx;
-    vector<float>Dist;
-    kdtree.setInputCloud(Feature_target);
+    if (Feature_source->points.empty() || Feature_target->points.empty()) {
+        return;
+    }
+
+    // Matching controls for speed/quality trade-off.
+    const float ratio_thresh = 0.93f;
+    const int topk_limit = 2500;
+    const bool enable_mutual_check = false;
+    const bool enable_spatial_uniformization = false;
+    const int max_per_cell = 8;
+
+    struct MatchCandidate {
+        int src_idx;
+        int des_idx;
+        float dist1;
+    };
+
+    auto hash_cell = [](int ix, int iy, int iz) -> long long {
+        return (static_cast<long long>(ix) * 73856093LL) ^
+               (static_cast<long long>(iy) * 19349663LL) ^
+               (static_cast<long long>(iz) * 83492791LL);
+    };
+
+    // Forward (source->target) query with ratio test (k=2).
+    pcl::KdTreeFLANN<pcl::FPFHSignature33> kdtree_tgt;
+    kdtree_tgt.setInputCloud(Feature_target);
+    vector<int> idx2;
+    vector<float> dist2;
+
+    // Reverse nearest map for optional mutual consistency.
+    pcl::KdTreeFLANN<pcl::FPFHSignature33> kdtree_src;
+    kdtree_src.setInputCloud(Feature_source);
+    vector<int> reverse_nn(Feature_target->points.size(), -1);
+    if (enable_mutual_check) {
+        vector<int> idx1;
+        vector<float> dist1;
+        for (i = 0; i < Feature_target->points.size(); i++) {
+            if (kdtree_src.nearestKSearch(Feature_target->points[i], 1, idx1, dist1) > 0) {
+                reverse_nn[i] = idx1[0];
+            }
+        }
+    }
+
+    vector<MatchCandidate> candidates;
+    candidates.reserve(Feature_source->points.size());
     for (i = 0; i < Feature_source->points.size(); i++)
     {
-        kdtree.nearestKSearch(Feature_source->points[i], 1, Idx, Dist);
+        if (kdtree_tgt.nearestKSearch(Feature_source->points[i], 2, idx2, dist2) < 2) {
+            continue;
+        }
+        float d1 = std::sqrt(std::max(0.0f, dist2[0]));
+        float d2 = std::sqrt(std::max(0.0f, dist2[1]));
+        if (d2 <= 1e-12f) {
+            continue;
+        }
+        if (d1 / d2 >= ratio_thresh) {
+            continue;
+        }
+        int des_idx = idx2[0];
+        if (des_idx < 0 || des_idx >= (int)reverse_nn.size()) {
+            continue;
+        }
+        // Optional mutual nearest check.
+        if (enable_mutual_check && reverse_nn[des_idx] != i) {
+            continue;
+        }
+        MatchCandidate c;
+        c.src_idx = i;
+        c.des_idx = des_idx;
+        c.dist1 = d1;
+        candidates.push_back(c);
+    }
+
+    if (candidates.empty()) {
+        return;
+    }
+
+    // Top-K by confidence (smaller feature distance first).
+    std::sort(candidates.begin(), candidates.end(), [](const MatchCandidate& a, const MatchCandidate& b) {
+        return a.dist1 < b.dist1;
+    });
+    if ((int)candidates.size() > topk_limit) {
+        candidates.resize(topk_limit);
+    }
+
+    // Optional spatial uniformization on source/target to avoid dense planar over-representation.
+    float min_x_s = cloud_source->points[0].x, min_y_s = cloud_source->points[0].y, min_z_s = cloud_source->points[0].z;
+    float max_x_s = min_x_s, max_y_s = min_y_s, max_z_s = min_z_s;
+    for (const auto& p : cloud_source->points) {
+        min_x_s = std::min(min_x_s, p.x); min_y_s = std::min(min_y_s, p.y); min_z_s = std::min(min_z_s, p.z);
+        max_x_s = std::max(max_x_s, p.x); max_y_s = std::max(max_y_s, p.y); max_z_s = std::max(max_z_s, p.z);
+    }
+    float min_x_t = cloud_target->points[0].x, min_y_t = cloud_target->points[0].y, min_z_t = cloud_target->points[0].z;
+    float max_x_t = min_x_t, max_y_t = min_y_t, max_z_t = min_z_t;
+    for (const auto& p : cloud_target->points) {
+        min_x_t = std::min(min_x_t, p.x); min_y_t = std::min(min_y_t, p.y); min_z_t = std::min(min_z_t, p.z);
+        max_x_t = std::max(max_x_t, p.x); max_y_t = std::max(max_y_t, p.y); max_z_t = std::max(max_z_t, p.z);
+    }
+    float diag_s = std::sqrt((max_x_s - min_x_s) * (max_x_s - min_x_s) +
+                             (max_y_s - min_y_s) * (max_y_s - min_y_s) +
+                             (max_z_s - min_z_s) * (max_z_s - min_z_s));
+    float diag_t = std::sqrt((max_x_t - min_x_t) * (max_x_t - min_x_t) +
+                             (max_y_t - min_y_t) * (max_y_t - min_y_t) +
+                             (max_z_t - min_z_t) * (max_z_t - min_z_t));
+    float cell_s = std::max(diag_s / 60.0f, 1e-3f);
+    float cell_t = std::max(diag_t / 60.0f, 1e-3f);
+
+    std::unordered_map<long long, int> src_cell_count;
+    std::unordered_map<long long, int> des_cell_count;
+    Corres.reserve(candidates.size());
+    for (const auto& c : candidates) {
+        const auto& ps = cloud_source->points[c.src_idx];
+        const auto& pt = cloud_target->points[c.des_idx];
+        if (enable_spatial_uniformization) {
+            int sx = (int)std::floor((ps.x - min_x_s) / cell_s);
+            int sy = (int)std::floor((ps.y - min_y_s) / cell_s);
+            int sz = (int)std::floor((ps.z - min_z_s) / cell_s);
+            int tx = (int)std::floor((pt.x - min_x_t) / cell_t);
+            int ty = (int)std::floor((pt.y - min_y_t) / cell_t);
+            int tz = (int)std::floor((pt.z - min_z_t) / cell_t);
+            long long key_s = hash_cell(sx, sy, sz);
+            long long key_t = hash_cell(tx, ty, tz);
+            if (src_cell_count[key_s] >= max_per_cell || des_cell_count[key_t] >= max_per_cell) {
+                continue;
+            }
+            src_cell_count[key_s]++;
+            des_cell_count[key_t]++;
+        }
         Corre_3DMatch temp;
-        temp.src_index = i;
-        temp.des_index = Idx[0];
-        temp.src = cloud_source->points[i];
-        temp.des = cloud_target->points[Idx[0]];
-        temp.score = 1 - sqrt(Dist[0]);
+        temp.src_index = c.src_idx;
+        temp.des_index = c.des_idx;
+        temp.src = ps;
+        temp.des = pt;
+        temp.score = std::max(0.0f, 1.0f - c.dist1);
         Corres.push_back(temp);
     }
 }

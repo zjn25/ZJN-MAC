@@ -47,3 +47,16 @@ demo total: 0.650728
 9 101.416
 
 
+
+8x降采样ratio_thresh = 0.93f topk_limit = 2500：
+=== demo timing (seconds) ===
+load point cloud: 0.019732
+resolution estimation: 0.256733
+voxel downsample: 0.011239
+descriptor extraction: 0.055645
+feature matching: 0.099755
+registration total: 0.661192
+20 259.698
+
+
+
