@@ -1,0 +1,49 @@
+8倍降采样：
+=== demo timing (seconds) ===
+load point cloud: 0.019825
+resolution estimation: 0.260205
+voxel downsample: 0.011264
+descriptor extraction: 0.058621
+feature matching: 0.088432
+registration total: 7.399975
+21 487.951 
+10倍降采样：
+=== demo timing (seconds) ===
+load point cloud: 0.019820
+resolution estimation: 0.266603
+voxel downsample: 0.010662
+descriptor extraction: 0.038278
+feature matching: 0.048629
+registration total: 3.574574
+19 382.892
+12倍降采样：
+=== demo timing (seconds) ===
+load point cloud: 0.019929
+resolution estimation: 0.258071
+voxel downsample: 0.010372
+descriptor extraction: 0.030354
+feature matching: 0.028119
+registration total: 1.228638
+16 228.114
+14倍降采样：
+=== demo timing (seconds) ===
+load point cloud: 0.020099
+resolution estimation: 0.253915
+voxel downsample: 0.010122
+descriptor extraction: 0.028656
+feature matching: 0.019201
+registration total: 1.143558
+22 148.909
+16倍降采样：
+=== demo timing (seconds) ===
+load point cloud: 0.020121
+resolution estimation: 0.257315
+voxel downsample: 0.009870
+descriptor extraction: 0.018698
+feature matching: 0.014689
+registration total: 0.329820
+cleanup: 0.000216
+demo total: 0.650728
+9 101.416
+
+
