@@ -182,7 +182,9 @@ int Voxel_grid_downsample(pcl::PointCloud<pcl::PointXYZ>::Ptr& cloud, pcl::Point
 }
 /*******************************************************************************Feature match********************************************************/
 void feature_matching(PointCloudPtr& cloud_source, PointCloudPtr& cloud_target,
-                      vector<vector<float>>& feature_source, vector<vector<float>>& feature_target, vector<Corre_3DMatch>& Corres)
+                      vector<vector<float>>& feature_source, vector<vector<float>>& feature_target, vector<Corre_3DMatch>& Corres,
+                      float ratio_thresh, int topk_limit, bool enable_mutual_check,
+                      bool enable_spatial_uniformization, int max_per_cell)
 {
     int i, j;
     pcl::PointCloud<pcl::FPFHSignature33>::Ptr Feature_source(new pcl::PointCloud<pcl::FPFHSignature33>);
@@ -209,12 +211,7 @@ void feature_matching(PointCloudPtr& cloud_source, PointCloudPtr& cloud_target,
         return;
     }
 
-    // Matching controls for speed/quality trade-off.
-    const float ratio_thresh = 0.93f;
-    const int topk_limit = 2500;
-    const bool enable_mutual_check = false;
-    const bool enable_spatial_uniformization = false;
-    const int max_per_cell = 8;
+    // Matching controls are provided by caller.
 
     struct MatchCandidate {
         int src_idx;

@@ -165,6 +165,8 @@ void demo(){
 	cout << "downsample: " << downsample << endl;
     Voxel_grid_downsample(src_cloud, new_src_cloud, downsample);
     Voxel_grid_downsample(des_cloud, new_des_cloud, downsample);
+    cout << "demo downsampled points: new_src_cloud=" << new_src_cloud->size()
+         << " new_des_cloud=" << new_des_cloud->size() << endl;
     toc = Clock::now();
     downsample_time = std::chrono::duration<double>(toc - tic).count();
     tic = toc;

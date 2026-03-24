@@ -125,7 +125,9 @@ void Cloud2Meshlab_showfile(string file_open, string file_save);
 void affinity_matrix_compute(PointCloudPtr cloud_source, PointCloudPtr cloud_target, float mr, vector<Corre> Corres, Eigen::MatrixXf& M);
 void find_inlier_corre_id(PointCloudPtr cloud_s, PointCloudPtr cloud_t, vector<Corre> Corres, float correct_thresh, Eigen::Matrix4f& GT_mat, vector<int>& ids);
 void feature_matching(PointCloudPtr& cloud_source, PointCloudPtr& cloud_target,
-                      vector<vector<float>>& feature_source, vector<vector<float>>& feature_target, vector<Corre_3DMatch>& Corres);
+                      vector<vector<float>>& feature_source, vector<vector<float>>& feature_target, vector<Corre_3DMatch>& Corres,
+                      float ratio_thresh = 0.93f, int topk_limit = 2500, bool enable_mutual_check = false,
+                      bool enable_spatial_uniformization = false, int max_per_cell = 8);
 void feature_matching(PointCloudPtr& cloud_source, PointCloudPtr& cloud_target, vector<LRF>LRFs_source, vector<LRF>LRFs_target,
 	vector<int>& Idx_source, vector<int>& Idx_target, vector<vector<float>>& feature_source, vector<vector<float>>& feature_target, vector<Corre>& Corres);
 void Add_Gaussian_noise(float dev, pcl::PointCloud<pcl::PointXYZ>::Ptr& cloud, pcl::PointCloud<pcl::PointXYZ>::Ptr& cloud_noise);

@@ -1454,6 +1454,8 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
 
     vector<int>degree(total_num, 0);
     vector<Vote_exp> pts_degree;
+    long long edge_count = 0;
+    int max_degree = 0;
     for (int i = 0; i < total_num; i++)
     {
         Vote_exp t;
@@ -1470,7 +1472,17 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
         t.degree = degree[i];
         t.corre_index = corre_index;
         pts_degree.push_back(t);
+        edge_count += degree[i];
+        if (degree[i] > max_degree) {
+            max_degree = degree[i];
+        }
     }
+    edge_count /= 2;
+    double avg_degree = total_num > 0 ? static_cast<double>(2 * edge_count) / static_cast<double>(total_num) : 0.0;
+    cout << " graph stats: nodes=" << total_num
+         << " edges=" << edge_count
+         << " avg_degree=" << avg_degree
+         << " max_degree=" << max_degree << endl;
 
     start = std::chrono::system_clock::now();
     vector<Vote> cluster_factor;
@@ -1480,12 +1492,10 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
     for (int i = 0; i < total_num; i++)
     {
         Vote t;
-        double sum_i = 0;
         double wijk = 0;
         int index_size = pts_degree[i].corre_index.size();
-#pragma omp parallel
-        {
-#pragma omp for
+        if (index_size > 1) {
+#pragma omp parallel for reduction(+:wijk)
             for (int j = 0; j < index_size; j++)
             {
                 int a = pts_degree[i].corre_index[j];
@@ -1493,7 +1503,6 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
                 {
                     int b = pts_degree[i].corre_index[k];
                     if (Graph(a, b)) {
-#pragma omp critical
                         wijk += pow(Graph(i, a) * Graph(i, b) * Graph(a, b), 1.0 / 3); //wij + wik
                     }
                 }
@@ -1656,6 +1665,11 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
     elapsed_time = end - start;
     total_time += elapsed_time;
     cout << " clique selection: " << elapsed_time.count() << endl;
+    if (remain.empty()) {
+        cout << " no remaining cliques after selection." << endl;
+        igraph_vector_ptr_destroy(&cliques);
+        return false;
+    }
 
     PointCloudPtr src_corr_pts(new pcl::PointCloud<pcl::PointXYZ>);
     PointCloudPtr des_corr_pts(new pcl::PointCloud<pcl::PointXYZ>);
@@ -1821,6 +1835,11 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
     elapsed_time = end - start;
     total_time += elapsed_time;
     cout << " clique selection: " << elapsed_time.count() << endl;
+    if (remain.empty()) {
+        cout << " no remaining cliques after selection." << endl;
+        igraph_vector_int_list_destroy(&cliques);
+        return false;
+    }
     int total_estimate = remain.size();
 
     PointCloudPtr src_corr_pts(new pcl::PointCloud<pcl::PointXYZ>);
@@ -1886,6 +1905,26 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
     cout <<  total_estimate << " : " << clique_num << endl;
 #endif
     Eigen::MatrixXd tmp_best;
+
+    if (selected.empty() || best_score <= 0) {
+        cout << " no valid hypothesis found." << endl;
+        return false;
+    }
+
+    auto matrix_is_finite = [](const Eigen::Matrix4d& m) {
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                if (!std::isfinite(m(r, c))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    if (!matrix_is_finite(best_est)) {
+        cout << " estimated transform contains invalid values." << endl;
+        return false;
+    }
 
     tmp_best = best_est;
     post_refinement(correspondence, src_corr_pts, des_corr_pts, best_est, best_score, inlier_thresh, 20, "MAE");

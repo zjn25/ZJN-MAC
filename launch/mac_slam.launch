@@ -1,0 +1,33 @@
+<launch>
+  <!-- Topics -->
+  <arg name="input_topic" default="/rayz_points" />
+  <arg name="map_topic" default="/mac_slam/map" />
+
+  <!-- Runtime / IO -->
+  <arg name="work_dir" default="/tmp/mac_slam" />
+  <arg name="skip_frames" default="0" />
+  <arg name="map_voxel_leaf" default="0.2" />
+
+  <!-- Registration pipeline -->
+  <arg name="feature_voxel_mul" default="8.0" />
+  <arg name="descriptor_radius_mul" default="5.0" />
+  <arg name="cmp_thresh" default="0.99" />
+  <arg name="ratio_thresh" default="0.93" />
+  <arg name="topk_limit" default="2500" />
+
+  <!-- Set pkg to your catkin package name that builds MAC_SLAM -->
+  <arg name="pkg" default="mac_registration" />
+
+  <node pkg="$(arg pkg)" type="MAC_SLAM" name="mac_slam_node" output="screen">
+    <param name="input_topic" value="$(arg input_topic)" />
+    <param name="map_topic" value="$(arg map_topic)" />
+    <param name="work_dir" value="$(arg work_dir)" />
+    <param name="skip_frames" value="$(arg skip_frames)" />
+    <param name="map_voxel_leaf" value="$(arg map_voxel_leaf)" />
+    <param name="feature_voxel_mul" value="$(arg feature_voxel_mul)" />
+    <param name="descriptor_radius_mul" value="$(arg descriptor_radius_mul)" />
+    <param name="cmp_thresh" value="$(arg cmp_thresh)" />
+    <param name="ratio_thresh" value="$(arg ratio_thresh)" />
+    <param name="topk_limit" value="$(arg topk_limit)" />
+  </node>
+</launch>
