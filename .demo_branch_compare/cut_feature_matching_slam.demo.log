@@ -1,0 +1,27 @@
+downsample: 1.04438
+demo downsampled points: new_src_cloud=6762 new_des_cloud=6965
+correspondence size: 2500
+Start registration.
+ graph construction: 0.319556
+ graph stats: nodes=2500 edges=71481 avg_degree=57.1848 max_degree=223
+ coefficient computation: 0.0238674
+4.91214->min(4.91214 13.9173 8.86046)
+ clique computation: 0.00355124
+ clique selection: 0.00153558
+ hypothesis generation & evaluation: 0.000177303
+22 : 3073
+20 259.698
+29.0383 24.8609 29.7034 32.4057 29.9876 31.517 30.0294 29.1795 25.0763 29.8124 30.5081 27.1012 25.0264 27.9191 30.5579 27.7506 28.1728 30.1473 25.7856 24.7425 
+   0.995038   0.0699677   0.0707452   0.0834979
+ -0.0700639    0.997542 -0.00112417    0.416517
+   -0.07065 -0.00383809    0.997494    0.500109
+          0           0           0           1
+=== demo timing (seconds) ===
+load point cloud: 0.020133
+resolution estimation: 0.256766
+voxel downsample: 0.011298
+descriptor extraction: 0.060347
+feature matching: 0.100734
+registration total: 0.409930
+cleanup: 0.000350
+demo total: 0.859557

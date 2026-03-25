@@ -3,6 +3,7 @@
 #include <pcl_conversions/pcl_conversions.h>
 #include <pcl/common/transforms.h>
 #include <pcl/filters/voxel_grid.h>
+#include <pcl/io/pcd_io.h>
 #include <Eigen/Dense>
 #include <fstream>
 #include <string>
@@ -31,6 +32,8 @@ public:
         pnh_.param("cmp_thresh", cmp_thresh_, 0.99f);
         pnh_.param("ratio_thresh", ratio_thresh_, 0.93f);
         pnh_.param("topk_limit", topk_limit_, 2500);
+        pnh_.param("io_ablation_enable", io_ablation_enable_, false);
+        pnh_.param("io_ablation_frame", io_ablation_frame_, 2);
 
         if (access(work_dir_.c_str(), 0)) {
             mkdir(work_dir_.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
@@ -167,6 +170,68 @@ private:
                          ratio_thresh_, topk_limit_, false, false, 8);
         ROS_INFO("Registration input: prev_ds=%zu curr_ds=%zu correspondence=%zu",
                  prev_ds->size(), curr_ds->size(), correspondence.size());
+
+        auto run_single_path = [&](const PointCloudPtr& raw_prev, const PointCloudPtr& raw_curr,
+                                   const std::string& tag, const std::string& out_dir) {
+            PointCloudPtr prev_local(new pcl::PointCloud<pcl::PointXYZ>(*raw_prev));
+            PointCloudPtr curr_local(new pcl::PointCloud<pcl::PointXYZ>(*raw_curr));
+            float src_res = MeshResolution_mr_compute(prev_local);
+            float des_res = MeshResolution_mr_compute(curr_local);
+            float res = (src_res + des_res) * 0.5f;
+            float voxel = std::max(feature_voxel_mul_ * res, 1e-3f);
+
+            PointCloudPtr prev_local_ds(new pcl::PointCloud<pcl::PointXYZ>);
+            PointCloudPtr curr_local_ds(new pcl::PointCloud<pcl::PointXYZ>);
+            Voxel_grid_downsample(prev_local, prev_local_ds, voxel);
+            Voxel_grid_downsample(curr_local, curr_local_ds, voxel);
+
+            std::vector<std::vector<float>> prev_local_feat;
+            std::vector<std::vector<float>> curr_local_feat;
+            FPFH_descriptor(prev_local_ds, voxel * descriptor_radius_mul_, prev_local_feat);
+            FPFH_descriptor(curr_local_ds, voxel * descriptor_radius_mul_, curr_local_feat);
+
+            std::vector<Corre_3DMatch> local_corr;
+            local_corr.reserve(prev_local_ds->size());
+            feature_matching(prev_local_ds, curr_local_ds, prev_local_feat, curr_local_feat, local_corr,
+                             ratio_thresh_, topk_limit_, false, false, 8);
+            ROS_INFO("IO ablation [%s]: prev_ds=%zu curr_ds=%zu correspondence=%zu",
+                     tag.c_str(), prev_local_ds->size(), curr_local_ds->size(), local_corr.size());
+            if (local_corr.size() < 3) {
+                ROS_WARN("IO ablation [%s]: too few correspondences, skip registration.", tag.c_str());
+                return;
+            }
+            std::vector<double> local_ov(local_corr.size(), 0.0);
+            bool local_ok = registration(prev_local, curr_local, local_corr, local_ov, out_dir, res, cmp_thresh_, false);
+            ROS_INFO("IO ablation [%s]: registration_ok=%d", tag.c_str(), local_ok ? 1 : 0);
+        };
+
+        if (io_ablation_enable_ && !io_ablation_done_ && frame_count_ >= io_ablation_frame_) {
+            const std::string ablation_dir = work_dir_ + "/io_ablation";
+            if (access(ablation_dir.c_str(), 0)) {
+                mkdir(ablation_dir.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+            }
+            const std::string frame_tag = std::to_string(frame_count_);
+            const std::string prev_pcd = ablation_dir + "/prev_" + frame_tag + ".pcd";
+            const std::string curr_pcd = ablation_dir + "/curr_" + frame_tag + ".pcd";
+            pcl::io::savePCDFileBinary(prev_pcd, *prev_cloud_raw_);
+            pcl::io::savePCDFileBinary(curr_pcd, *curr_raw);
+
+            PointCloudPtr prev_from_pcd(new pcl::PointCloud<pcl::PointXYZ>);
+            PointCloudPtr curr_from_pcd(new pcl::PointCloud<pcl::PointXYZ>);
+            bool pcd_loaded = (pcl::io::loadPCDFile(prev_pcd, *prev_from_pcd) == 0) &&
+                              (pcl::io::loadPCDFile(curr_pcd, *curr_from_pcd) == 0);
+            ROS_INFO("IO ablation: frame=%s saved prev/curr pcd, reload_ok=%d",
+                     frame_tag.c_str(), pcd_loaded ? 1 : 0);
+
+            run_single_path(prev_cloud_raw_, curr_raw, "memory", ablation_dir + "/memory_" + frame_tag);
+            if (pcd_loaded) {
+                run_single_path(prev_from_pcd, curr_from_pcd, "pcd_reload", ablation_dir + "/pcd_" + frame_tag);
+            } else {
+                ROS_WARN("IO ablation: skip pcd_reload path due to load failure.");
+            }
+            io_ablation_done_ = true;
+        }
+
         stage_toc = Clock::now();
         t_matching = elapsed_s(stage_tic, stage_toc);
         stage_tic = stage_toc;
@@ -254,6 +319,9 @@ private:
     float cmp_thresh_;
     float ratio_thresh_;
     int topk_limit_;
+    bool io_ablation_enable_;
+    int io_ablation_frame_;
+    bool io_ablation_done_ = false;
 
     int frame_count_;
     bool has_prev_;
