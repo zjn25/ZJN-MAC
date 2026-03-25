@@ -6,10 +6,10 @@
   <!-- Runtime / IO -->
   <arg name="work_dir" default="/tmp/mac_slam" />
   <arg name="skip_frames" default="0" />
-  <arg name="map_voxel_leaf" default="0.2" />
+  <arg name="map_voxel_leaf" default="2" />
 
   <!-- Registration pipeline -->
-  <arg name="feature_voxel_mul" default="8.0" />
+  <arg name="feature_voxel_mul" default="5.0" />
   <arg name="descriptor_radius_mul" default="5.0" />
   <arg name="cmp_thresh" default="0.99" />
   <arg name="ratio_thresh" default="0.93" />

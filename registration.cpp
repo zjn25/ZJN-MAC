@@ -14,6 +14,7 @@
 #include "Eva.h"
 #include <stdarg.h>
 #include <chrono>
+#include <atomic>
 //#include <windows.h>
 //#include <io.h>
 using namespace Eigen;
@@ -1940,6 +1941,32 @@ bool registration(PointCloudPtr& src, PointCloudPtr& des, vector<Corre_3DMatch>&
     if (enable_visualization) {
         Corres_Viewer_Score(src, des, selected, resolution, (int)selected.size());
         visualization(src, des, best_est, resolution);
+    }
+
+    if (best_score < 50.0) {
+        static std::atomic<unsigned long long> low_score_pair_counter{0};
+        const unsigned long long pair_id = ++low_score_pair_counter;
+        const string low_score_dir = folderPath + "/low_score_pairs";
+        if (access(low_score_dir.c_str(), 0)) {
+            mkdir(low_score_dir.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+        }
+
+        char id_buf[32] = {0};
+        std::snprintf(id_buf, sizeof(id_buf), "%06llu", pair_id);
+        const string src_pcd = low_score_dir + "/pair_" + id_buf + "_src.pcd";
+        const string des_pcd = low_score_dir + "/pair_" + id_buf + "_des.pcd";
+        const string meta_txt = low_score_dir + "/pair_" + id_buf + "_meta.txt";
+
+        pcl::io::savePCDFileBinary(src_pcd, *src);
+        pcl::io::savePCDFileBinary(des_pcd, *des);
+        ofstream meta(meta_txt, ios::trunc);
+        meta.setf(ios::fixed, ios::floatfield);
+        meta << "pair_id " << pair_id << "\n";
+        meta << setprecision(6) << "best_score " << best_score << "\n";
+        meta << "src_file " << src_pcd << "\n";
+        meta << "des_file " << des_pcd << "\n";
+        meta.close();
+        cout << " low-score pair saved: " << src_pcd << " , " << des_pcd << endl;
     }
 
     //保存匹配到txt

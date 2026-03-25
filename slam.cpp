@@ -40,7 +40,7 @@ public:
         }
 
         map_pub_ = nh_.advertise<sensor_msgs::PointCloud2>(map_topic_, 1, true);
-        sub_ = nh_.subscribe(input_topic_, 1, &MacSlamNode::cloudCallback, this);
+        sub_ = nh_.subscribe(input_topic_, 100, &MacSlamNode::cloudCallback, this);
 
         map_cloud_.reset(new pcl::PointCloud<pcl::PointXYZ>);
         prev_cloud_raw_.reset(new pcl::PointCloud<pcl::PointXYZ>);

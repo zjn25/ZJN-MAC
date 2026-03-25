@@ -190,7 +190,7 @@ void demo(){
     
     folderPath = "demo/result";
     cout << "Start registration." << endl;
-    registration(src_cloud, des_cloud, correspondence, ov_lable, folderPath, resolution,0.99, false);
+    registration(src_cloud, des_cloud, correspondence, ov_lable, folderPath, resolution,0.99, true);
     toc = Clock::now();
     registration_time = std::chrono::duration<double>(toc - tic).count();
     tic = toc;
